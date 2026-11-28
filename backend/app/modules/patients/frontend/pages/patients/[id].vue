@@ -445,9 +445,16 @@ function collect() {
           <!-- Datos tab content -->
           <template #info>
             <div class="mt-4 space-y-3">
-              <SegmentedControl v-model="infoMode" :options="infoTabs" full-width />
+              <SegmentedControl
+                v-model="infoMode"
+                :options="infoTabs"
+                full-width
+              />
 
-              <div v-if="infoMode === 'information'" class="space-y-3 lg:space-y-4 overflow-visible">
+              <div
+                v-if="infoMode === 'information'"
+                class="space-y-3 lg:space-y-4 overflow-visible"
+              >
                 <MedicalSnapshotCard
                   :medical-history="medicalHistory"
                   :active-alerts="patient.active_alerts"
@@ -456,80 +463,89 @@ function collect() {
                   @complete-history="openSectionModal('medical')"
                 />
 
-              <PersonalInfoCard
-                :patient="patient"
-                :can-edit="canEditPatient"
-                @edit="openSectionModal('demographics')"
-              />
+                <PersonalInfoCard
+                  :patient="patient"
+                  :can-edit="canEditPatient"
+                  @edit="openSectionModal('demographics')"
+                />
 
-              <ContactInfoCard
-                :patient="patient"
-                :is-minor="isMinor"
-                :can-edit="canEditPatient"
-                @edit-contact="openSectionModal('demographics')"
-                @edit-emergency="openSectionModal('emergency')"
-                @edit-guardian="openSectionModal('guardian')"
-              />
+                <ContactInfoCard
+                  :patient="patient"
+                  :is-minor="isMinor"
+                  :can-edit="canEditPatient"
+                  @edit-contact="openSectionModal('demographics')"
+                  @edit-emergency="openSectionModal('emergency')"
+                  @edit-guardian="openSectionModal('guardian')"
+                />
 
-              <AdministrativeCard
-                :patient="patient"
-                :can-edit="canEditPatient"
-                @edit="openSectionModal('billing')"
-              />
+                <AdministrativeCard
+                  :patient="patient"
+                  :can-edit="canEditPatient"
+                  @edit="openSectionModal('billing')"
+                />
 
-              <!-- Danger zone -->
-              <div class="alert-surface-danger rounded-token-lg px-4 py-3 flex items-center justify-between gap-4">
-                <div class="min-w-0">
-                  <div class="text-ui">
-                    {{ t('patients.dangerZone.title') }}
+                <!-- Danger zone -->
+                <div class="alert-surface-danger rounded-token-lg px-4 py-3 flex items-center justify-between gap-4">
+                  <div class="min-w-0">
+                    <div class="text-ui">
+                      {{ t('patients.dangerZone.title') }}
+                    </div>
+                    <div class="text-caption">
+                      {{ t('patients.dangerZone.archiveHelp') }}
+                    </div>
                   </div>
-                  <div class="text-caption">
-                    {{ t('patients.dangerZone.archiveHelp') }}
-                  </div>
+                  <UButton
+                    v-if="patient?.status === 'active'"
+                    variant="outline"
+                    color="error"
+                    icon="i-lucide-archive"
+                    size="sm"
+                    @click="isArchiveModalOpen = true"
+                  >
+                    {{ t('patients.archive') }}
+                  </UButton>
+                  <UButton
+                    v-else
+                    variant="outline"
+                    color="primary"
+                    icon="i-lucide-archive-restore"
+                    size="sm"
+                    @click="isRestoreModalOpen = true"
+                  >
+                    Desarchivar paciente
+                  </UButton>
+                  <UButton
+                    v-if="patient?.status === 'archived' && canPermanentlyDelete"
+                    variant="outline"
+                    color="error"
+                    icon="i-lucide-trash-2"
+                    size="sm"
+                    @click="isPermanentDeleteModalOpen = true"
+                  >
+                    Eliminar definitivamente
+                  </UButton>
                 </div>
-                <UButton
-                  v-if="patient?.status === 'active'"
-                  variant="outline"
-                  color="error"
-                  icon="i-lucide-archive"
-                  size="sm"
-                  @click="isArchiveModalOpen = true"
-                >
-                  {{ t('patients.archive') }}
-                </UButton>
-                <UButton
-                  v-else
-                  variant="outline"
-                  color="primary"
-                  icon="i-lucide-archive-restore"
-                  size="sm"
-                  @click="isRestoreModalOpen = true"
-                >
-                  Desarchivar paciente
-                </UButton>
-                <UButton
-                  v-if="patient?.status === 'archived' && canPermanentlyDelete"
-                  variant="outline"
-                  color="error"
-                  icon="i-lucide-trash-2"
-                  size="sm"
-                  @click="isPermanentDeleteModalOpen = true"
-                >
-                  Eliminar definitivamente
-                </UButton>
               </div>
 
               <KeepAlive>
-                <DentalAnamnesisForm v-if="infoMode === 'dental-anamnesis'" :patient-id="patientId" />
+                <DentalAnamnesisForm
+                  v-if="infoMode === 'dental-anamnesis'"
+                  :patient-id="patientId"
+                />
               </KeepAlive>
               <KeepAlive>
-                <PediatricDentalAnamnesisForm v-if="infoMode === 'pediatric-dental-anamnesis'" :patient-id="patientId" />
+                <PediatricDentalAnamnesisForm
+                  v-if="infoMode === 'pediatric-dental-anamnesis'"
+                  :patient-id="patientId"
+                />
               </KeepAlive>
               <KeepAlive>
-                <EndodonticForm v-if="infoMode === 'endodontics'" :patient-id="patientId" />
+                <EndodonticForm
+                  v-if="infoMode === 'endodontics'"
+                  :patient-id="patientId"
+                />
               </KeepAlive>
             </div>
-          </div>
           </template>
 
           <!-- Clinical tab content (Odontogram + Treatment Plans) -->
