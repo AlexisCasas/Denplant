@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- fix(DP-33-FIX.2): recover the historical ag_0008 migration and preserve its
+  restrictive appointment foreign key. No reassignment behavior is activated.
+
 - feat(security): dentists are now scoped to appointments assigned to them,
   including list/detail/mutations, appointment children and agenda tools.
 

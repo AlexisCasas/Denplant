@@ -12,15 +12,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth.models import Clinic, ClinicMembership, User
 from app.core.auth.service import create_access_token, hash_password
-from app.modules.agenda.models import Appointment
+from app.modules.agenda.models import Appointment, AppointmentProfessionalEvent
 from app.modules.billing.models import Invoice
 from app.modules.budget.models import Budget
 from app.modules.clinical_notes.models import ClinicalNote
 from app.modules.media.models import Document, MediaAttachment, MediaPurgeOutbox
 from app.modules.notifications.models import CommunicationMessage, NotificationPreference
 from app.modules.odontogram.models import OdontogramHistory, ToothRecord, Treatment
+from app.modules.odontogram.nts.models import NtsOdontogramRecord
 from app.modules.patient_timeline.models import PatientTimeline
-from app.modules.patients.models import Patient
+from app.modules.patients.models import Patient, PatientPermanentDeletionAudit
 from app.modules.patients_clinical.models import (
     Allergy,
     EmergencyContact,
@@ -32,6 +33,7 @@ from app.modules.patients_clinical.models import (
 )
 from app.modules.payments.models import PatientEarnedEntry, Payment
 from app.modules.periodontogram.models import PeriodontogramSnapshot
+from app.modules.prescriptions.models import Prescription
 from app.modules.recalls.models import Recall
 from app.modules.treatment_plan.models import TreatmentPlan
 
@@ -72,6 +74,8 @@ async def test_permanent_delete_rbac_http(
     expected: int,
 ) -> None:
     headers = await _headers(db_session, test_clinic, role)
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{test_patient.id}/permanent",
@@ -81,6 +85,38 @@ async def test_permanent_delete_rbac_http(
     assert response.status_code == expected
     if expected == 403:
         assert await db_session.get(Patient, test_patient.id) is not None
+
+
+@pytest.mark.asyncio
+async def test_active_patient_cannot_be_permanently_deleted_http(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_clinic: Clinic,
+    test_patient: Patient,
+) -> None:
+    patient_id = test_patient.id
+    headers = await _headers(db_session, test_clinic, "admin")
+    response = await client.request(
+        "DELETE",
+        f"/api/v1/patients/{patient_id}/permanent",
+        json={"confirmation": "ELIMINAR"},
+        headers=headers,
+    )
+    assert response.status_code == 409
+    message = "Archive the patient before permanently deleting their data."
+    assert response.json()["message"] == message
+    assert response.json()["errors"] == [message]
+    assert (
+        await db_session.scalar(select(Patient.status).where(Patient.id == patient_id)) == "active"
+    )
+    assert (
+        await db_session.scalar(
+            select(PatientPermanentDeletionAudit.id).where(
+                PatientPermanentDeletionAudit.old_patient_id == patient_id
+            )
+        )
+        is None
+    )
 
 
 @pytest.mark.asyncio
@@ -320,6 +356,8 @@ async def test_permanent_delete_http_removes_integral_patient_rows(
     db_session.add_all([appointment, treatment, document])
     await db_session.commit()
     patient_id = test_patient.id
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{patient_id}/permanent",
@@ -400,6 +438,8 @@ async def test_permanent_delete_http_removes_fk_batch_one(
     models = (Appointment, Budget, CommunicationMessage, Document, Invoice, NotificationPreference)
     for model in models:
         assert await db_session.scalar(select(model.id).where(model.patient_id == patient_id))
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{patient_id}/permanent",
@@ -475,6 +515,8 @@ async def test_permanent_delete_http_removes_fk_batch_two(
         assert await db_session.scalar(
             select(model.patient_id).where(model.patient_id == patient_id)
         )
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{patient_id}/permanent",
@@ -533,6 +575,8 @@ async def test_permanent_delete_http_removes_fk_batch_three(
         assert await db_session.scalar(
             select(model.patient_id).where(model.patient_id == patient_id)
         )
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{patient_id}/permanent",
@@ -591,6 +635,8 @@ async def test_permanent_delete_http_removes_fk_batch_four(
         assert await db_session.scalar(
             select(model.patient_id).where(model.patient_id == patient_id)
         )
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{patient_id}/permanent",
@@ -697,6 +743,8 @@ async def test_permanent_delete_http_removes_polymorphic_owners(
     assert await db_session.scalar(
         select(MediaAttachment.id).where(MediaAttachment.document_id == document.id)
     )
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{test_patient.id}/permanent",
@@ -844,6 +892,115 @@ async def test_cross_clinic_lifecycle_attempts_leave_related_rows_intact(
     assert (
         await db_session.scalar(
             select(MediaPurgeOutbox.id).where(MediaPurgeOutbox.patient_id == patient.id)
+        )
+        is None
+    )
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["draft", "finalized", "discarded", "issued", "voided", "agenda"])
+async def test_protected_records_block_permanent_deletion(
+    client: AsyncClient, db_session: AsyncSession, test_clinic: Clinic, test_patient: Patient
+) -> None:
+    headers = await _headers(db_session, test_clinic, "admin")
+    actor = await db_session.scalar(select(User.id).limit(1))
+    now = datetime.now(UTC)
+    patient_id = test_patient.id
+    clinic_id = test_clinic.id
+    appointment = Appointment(
+        clinic_id=clinic_id,
+        patient_id=patient_id,
+        professional_id=actor,
+        start_time=now,
+        end_time=now + timedelta(minutes=30),
+        status="scheduled",
+    )
+    db_session.add(appointment)
+    await db_session.flush()
+    appointment_id = appointment.id
+    if kind == "agenda":
+        record = AppointmentProfessionalEvent(
+            clinic_id=clinic_id,
+            appointment_id=appointment_id,
+            previous_professional_id=actor,
+            new_professional_id=actor,
+            changed_by_user_id=actor,
+        )
+        message = "El paciente tiene historial protegido de reasignación profesional."
+    elif kind in {"issued", "voided"}:
+        record = Prescription(
+            clinic_id=clinic_id,
+            patient_id=patient_id,
+            prescriber_user_id=actor,
+            number="RX-QA-1",
+            sequence=1,
+            year=now.year,
+            issued_at=now,
+            issue_date=now.date(),
+            valid_until=now.date(),
+            item_count=1,
+            status="issued",
+            patient_name_snapshot="QA",
+            patient_date_of_birth_snapshot=now.date(),
+            prescriber_name_snapshot="QA",
+            prescriber_professional_id_snapshot="COP-QA",
+            clinic_name_snapshot="QA",
+            clinic_tax_id_snapshot="QA",
+        )
+        message = "El paciente tiene recetas médicas protegidas."
+    else:
+        record = NtsOdontogramRecord(
+            clinic_id=clinic_id,
+            patient_id=patient_id,
+            norm_version="pe_nts_188_2022",
+            stage="diagnosis",
+            status=kind,
+            version=1,
+            recorded_at=now,
+            recorded_by=actor,
+        )
+        if kind == "finalized":
+            record.finalized_at = now
+            record.finalized_by = actor
+            record.content_hash = "a" * 64
+            record.hash_algorithm = "sha256"
+            record.canonicalization_version = 1
+        elif kind == "discarded":
+            record.discarded_at = now
+            record.discarded_by = actor
+            record.discard_reason = "QA"
+        message = "El paciente tiene registros de odontograma NTS protegidos."
+    db_session.add(record)
+    await db_session.flush()
+    if kind == "voided":
+        record.status = "voided"
+        record.voided_at = now
+        record.voided_by = actor
+        record.void_reason = "QA"
+    test_patient.status = "archived"
+    await db_session.commit()
+    record_id = record.id
+    model = type(record)
+    response = await client.request(
+        "DELETE",
+        f"/api/v1/patients/{patient_id}/permanent",
+        json={"confirmation": "ELIMINAR"},
+        headers=headers,
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["message"] == message
+    assert await db_session.scalar(select(model.id).where(model.id == record_id)) == record_id
+    assert (
+        await db_session.scalar(select(Patient.status).where(Patient.id == patient_id)) == "archived"
+    )
+    assert (
+        await db_session.scalar(select(Appointment.id).where(Appointment.id == appointment_id))
+        == appointment_id
+    )
+    assert (
+        await db_session.scalar(
+            select(PatientPermanentDeletionAudit.id).where(
+                PatientPermanentDeletionAudit.old_patient_id == patient_id
+            )
         )
         is None
     )

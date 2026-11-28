@@ -76,7 +76,11 @@ class PrescriptionsModule(BaseModule):
         return ["read", "prescribe", "void"]
 
     def get_event_handlers(self) -> dict:
-        return {}
+        from app.core.events import EventType
+
+        from .deletion import on_patient_permanent_delete
+
+        return {EventType.PATIENT_PERMANENT_DELETE_REQUESTED: on_patient_permanent_delete}
 
     def get_tools(self) -> list:
         """Prescriptions exposes no AI tools because an agent must not draft,

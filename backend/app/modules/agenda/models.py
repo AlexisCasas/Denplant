@@ -268,3 +268,18 @@ class AppointmentCabinetEvent(Base):
             "changed_at",
         ),
     )
+
+class AppointmentProfessionalEvent(Base):
+    """Historical reassignment schema recovered by ag_0008."""
+
+    __tablename__ = "appointment_professional_events"
+
+    id: Mapped[UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    appointment_id: Mapped[UUID] = mapped_column(
+        ForeignKey("appointments.id", ondelete="RESTRICT"), index=True
+    )
+    clinic_id: Mapped[UUID] = mapped_column(ForeignKey("clinics.id"), index=True)
+    previous_professional_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    new_professional_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    changed_by_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

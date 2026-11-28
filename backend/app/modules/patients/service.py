@@ -362,6 +362,8 @@ class PatientService:
         audit insert and every subscriber share this session, so any raised
         error rolls all database work back in ``get_db``.
         """
+        # Lock the parent against concurrent FK inserts and refresh its state.
+        await db.refresh(patient, with_for_update=True)
         if patient.status != "archived":
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
@@ -384,6 +386,16 @@ class PatientService:
                 status.HTTP_409_CONFLICT,
                 detail="El paciente posee documentos fiscales que impiden su eliminación definitiva.",
             )
+        payload = {
+            "patient_id": str(patient.id),
+            "clinic_id": str(patient.clinic_id),
+            "deleted_by": str(deleted_by),
+        }
+        await event_bus.publish(
+            EventType.PATIENT_PERMANENT_DELETE_REQUESTED,
+            {**payload, "phase": "preflight"},
+            db=db,
+        )
         audit = PatientPermanentDeletionAudit(
             old_patient_id=patient.id,
             clinic_id=patient.clinic_id,
@@ -394,11 +406,6 @@ class PatientService:
         )
         db.add(audit)
         await db.flush()
-        payload = {
-            "patient_id": str(patient.id),
-            "clinic_id": str(patient.clinic_id),
-            "deleted_by": str(deleted_by),
-        }
         # A fixed phase sequence removes dependent rows before their parents;
         # each subscriber only acts in the phase it owns.
         for phase in (

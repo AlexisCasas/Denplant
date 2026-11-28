@@ -46,6 +46,7 @@ async def test_issued_invoice_blocks_permanent_delete_before_any_cleanup(
         invoice_number=f"FAC-{uuid4()}",
         created_by=user_id,
     )
+    test_patient.status = "archived"
     db_session.add(invoice)
     await db_session.commit()
 
@@ -57,6 +58,9 @@ async def test_issued_invoice_blocks_permanent_delete_before_any_cleanup(
     )
 
     assert response.status_code == 409
+    message = "El paciente posee documentos fiscales que impiden su eliminación definitiva."
+    assert response.json()["message"] == message
+    assert response.json()["errors"] == [message]
     assert await db_session.get(Patient, test_patient.id) is not None
     assert await db_session.get(Invoice, invoice.id) is not None
     assert (

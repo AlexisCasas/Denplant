@@ -26,7 +26,7 @@ Maintained by `backend/scripts/generate_catalogs.py`. CI fails if a manifest cha
 | `patients_clinical` | 0.1.0 | official | patients | auto | no | 4 | 1 | 0 | yes |
 | `payments` | 0.1.0 | official | patients, budget | auto | no | 4 | 3 | 3 | yes |
 | `periodontogram` | 0.1.0 | official | patients, odontogram | manual | yes | 2 | 1 | 3 | yes |
-| `prescriptions` | 0.1.0 | official | patients | auto | no | 3 | 0 | 0 | yes |
+| `prescriptions` | 0.1.0 | official | patients | auto | no | 3 | 0 | 1 | yes |
 | `recalls` | 0.1.0 | official | patients, agenda | auto | yes | 3 | 4 | 7 | yes |
 | `reports` | 0.1.0 | official | patients, agenda, catalog, budget, billing, payments | auto | no | 3 | 0 | 0 | yes |
 | `schedules` | 0.1.0 | official | agenda | auto | yes | 8 | 0 | 4 | yes |
@@ -485,7 +485,8 @@ Immutable, numbered medication prescriptions for printing and handwritten signat
   - `prescriptions.read`
   - `prescriptions.void`
 - **Events emitted:** —
-- **Events consumed:** —
+- **Events consumed:**
+  - `patient.permanent_delete_requested`
 - **Module CLAUDE.md:** [`backend/app/modules/prescriptions/CLAUDE.md`](../backend/app/modules/prescriptions/CLAUDE.md)
 
 ### `recalls` — v0.1.0

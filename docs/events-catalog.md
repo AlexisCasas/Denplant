@@ -82,7 +82,7 @@ Maintained by `backend/scripts/generate_catalogs.py`.
 | `patient.archived` | `EventType.PATIENT_ARCHIVED` | `patients` | `media`, `periodontogram`, `recalls` |
 | `patient.created` | `EventType.PATIENT_CREATED` | `patients` | `notifications` |
 | `patient.medical_updated` | `EventType.PATIENT_MEDICAL_UPDATED` | `patients_clinical` | `patient_timeline` |
-| `patient.permanent_delete_requested` | `EventType.PATIENT_PERMANENT_DELETE_REQUESTED` | `patients` | `agenda`, `billing`, `budget`, `clinical_notes`, `media`, `notifications`, `odontogram`, `patient_timeline`, `payments`, `periodontogram`, `recalls`, `treatment_plan` |
+| `patient.permanent_delete_requested` | `EventType.PATIENT_PERMANENT_DELETE_REQUESTED` | `patients` | `agenda`, `billing`, `budget`, `clinical_notes`, `media`, `notifications`, `odontogram`, `patient_timeline`, `payments`, `periodontogram`, `prescriptions`, `recalls`, `treatment_plan` |
 | `patient.restored` | `EventType.PATIENT_RESTORED` | `patients` | `media`, `recalls` |
 | `patient.updated` | `EventType.PATIENT_UPDATED` | `patients` | — |
 | `payment.allocated` | `EventType.PAYMENT_ALLOCATED` | `payments` | `billing` |
@@ -672,7 +672,7 @@ Maintained by `backend/scripts/generate_catalogs.py`.
 
 - **Constant:** `EventType.PATIENT_PERMANENT_DELETE_REQUESTED`
 - **Publishers:**
-  - `patients` — `backend/app/modules/patients/service.py:407`
+  - `patients` — `backend/app/modules/patients/service.py:394`
 - **Subscribers:**
   - `agenda`
   - `billing`
@@ -684,6 +684,7 @@ Maintained by `backend/scripts/generate_catalogs.py`.
   - `patient_timeline`
   - `payments`
   - `periodontogram`
+  - `prescriptions`
   - `recalls`
   - `treatment_plan`
 

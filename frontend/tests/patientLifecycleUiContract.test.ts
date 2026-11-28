@@ -19,9 +19,15 @@ describe('DP-33 patient lifecycle UI contract', () => {
   })
 
   it('gates permanent deletion by permission and exact confirmation', () => {
-    expect(page).toContain('canPermanentlyDelete')
+    expect(page).toContain('v-if="patient?.status === \'archived\' && canPermanentlyDelete"')
     expect(page).toContain('permanentConfirmation.value !== \'ELIMINAR\'')
     expect(page).toContain(':disabled="permanentConfirmation !== \'ELIMINAR\'"')
+  })
+
+  it('explains protected-record conflicts using the standard API message', () => {
+    const handler = page.split('async function permanentlyDeletePatient()')[1].split('// Check if patient')[0]
+    expect(handler).toContain('fetchError.statusCode === 409')
+    expect(handler).toContain('fetchError.data?.message')
   })
 
   it('uses the permanent endpoint and returns to the patient list on success', () => {
