@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- fix(DP-33-FIX.1): render specialty anamnesis tabs independently of the
+  information panel and align lifecycle regression tests with the required
+  archived state before permanent deletion. Preserve fiscal and rollback guards.
+
 - feat(DP-33): archive and restore patients with actor/timestamp metadata;
   administrators and dentists may permanently delete a patient after an
   explicit confirmation. Permanent deletion is transactionally cascaded to

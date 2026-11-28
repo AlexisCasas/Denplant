@@ -19,7 +19,7 @@ describe('DP-33 patient lifecycle UI contract', () => {
   })
 
   it('gates permanent deletion by permission and exact confirmation', () => {
-    expect(page).toContain('canPermanentlyDelete')
+    expect(page).toContain('v-if="patient?.status === \'archived\' && canPermanentlyDelete"')
     expect(page).toContain('permanentConfirmation.value !== \'ELIMINAR\'')
     expect(page).toContain(':disabled="permanentConfirmation !== \'ELIMINAR\'"')
   })

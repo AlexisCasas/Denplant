@@ -672,7 +672,7 @@ Maintained by `backend/scripts/generate_catalogs.py`.
 
 - **Constant:** `EventType.PATIENT_PERMANENT_DELETE_REQUESTED`
 - **Publishers:**
-  - `patients` — `backend/app/modules/patients/service.py:407`
+  - `patients` — `backend/app/modules/patients/service.py:413`
 - **Subscribers:**
   - `agenda`
   - `billing`

@@ -155,6 +155,9 @@ async def test_permanent_delete_queues_original_and_derivatives_and_keeps_audit(
     patient_id = test_patient.id
     storage_path = doc.storage_path
 
+    test_patient.status = "archived"
+    await db_session.commit()
+
     await PatientService.permanently_delete_patient(db_session, test_patient, deleted_by=actor.id)
     await db_session.commit()
 
@@ -224,6 +227,9 @@ async def test_permanent_delete_rolls_back_when_a_transactional_handler_fails(
 
     async def failing_handler(data: dict, *, db: AsyncSession) -> None:
         raise RuntimeError("injected deletion failure")
+
+    test_patient.status = "archived"
+    await db_session.commit()
 
     event_bus.subscribe(EventType.PATIENT_PERMANENT_DELETE_REQUESTED, failing_handler)
     try:
@@ -297,6 +303,9 @@ async def test_permanent_delete_removes_patient_owned_and_polymorphic_rows(
     patient_id = test_patient.id
     ids = (appointment.id, tooth.id, treatment.id, history.id, recall.id, document.id)
 
+    test_patient.status = "archived"
+    await db_session.commit()
+
     await PatientService.permanently_delete_patient(db_session, test_patient, deleted_by=actor.id)
     await db_session.commit()
 
@@ -353,6 +362,9 @@ async def test_permanent_delete_deep_rollback_restores_prior_handler_deletes(
     async def fail_late(data: dict, *, db: AsyncSession) -> None:
         if data.get("phase") == "clinical":
             raise RuntimeError("late DP-33 rollback probe")
+
+    test_patient.status = "archived"
+    await db_session.commit()
 
     event_bus.subscribe(EventType.PATIENT_PERMANENT_DELETE_REQUESTED, fail_late)
     try:

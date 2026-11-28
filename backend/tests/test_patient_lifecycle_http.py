@@ -20,7 +20,7 @@ from app.modules.media.models import Document, MediaAttachment, MediaPurgeOutbox
 from app.modules.notifications.models import CommunicationMessage, NotificationPreference
 from app.modules.odontogram.models import OdontogramHistory, ToothRecord, Treatment
 from app.modules.patient_timeline.models import PatientTimeline
-from app.modules.patients.models import Patient
+from app.modules.patients.models import Patient, PatientPermanentDeletionAudit
 from app.modules.patients_clinical.models import (
     Allergy,
     EmergencyContact,
@@ -72,6 +72,8 @@ async def test_permanent_delete_rbac_http(
     expected: int,
 ) -> None:
     headers = await _headers(db_session, test_clinic, role)
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{test_patient.id}/permanent",
@@ -81,6 +83,37 @@ async def test_permanent_delete_rbac_http(
     assert response.status_code == expected
     if expected == 403:
         assert await db_session.get(Patient, test_patient.id) is not None
+
+
+@pytest.mark.asyncio
+async def test_active_patient_cannot_be_permanently_deleted_http(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    test_clinic: Clinic,
+    test_patient: Patient,
+) -> None:
+    patient_id = test_patient.id
+    headers = await _headers(db_session, test_clinic, "admin")
+    response = await client.request(
+        "DELETE",
+        f"/api/v1/patients/{patient_id}/permanent",
+        json={"confirmation": "ELIMINAR"},
+        headers=headers,
+    )
+    assert response.status_code == 409
+    assert "Archive the patient" in response.json()["detail"]
+    assert (
+        await db_session.scalar(select(Patient.status).where(Patient.id == patient_id))
+        == "active"
+    )
+    assert (
+        await db_session.scalar(
+            select(PatientPermanentDeletionAudit.id).where(
+                PatientPermanentDeletionAudit.old_patient_id == patient_id
+            )
+        )
+        is None
+    )
 
 
 @pytest.mark.asyncio
@@ -320,6 +353,8 @@ async def test_permanent_delete_http_removes_integral_patient_rows(
     db_session.add_all([appointment, treatment, document])
     await db_session.commit()
     patient_id = test_patient.id
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{patient_id}/permanent",
@@ -400,6 +435,8 @@ async def test_permanent_delete_http_removes_fk_batch_one(
     models = (Appointment, Budget, CommunicationMessage, Document, Invoice, NotificationPreference)
     for model in models:
         assert await db_session.scalar(select(model.id).where(model.patient_id == patient_id))
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{patient_id}/permanent",
@@ -475,6 +512,8 @@ async def test_permanent_delete_http_removes_fk_batch_two(
         assert await db_session.scalar(
             select(model.patient_id).where(model.patient_id == patient_id)
         )
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{patient_id}/permanent",
@@ -533,6 +572,8 @@ async def test_permanent_delete_http_removes_fk_batch_three(
         assert await db_session.scalar(
             select(model.patient_id).where(model.patient_id == patient_id)
         )
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{patient_id}/permanent",
@@ -591,6 +632,8 @@ async def test_permanent_delete_http_removes_fk_batch_four(
         assert await db_session.scalar(
             select(model.patient_id).where(model.patient_id == patient_id)
         )
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{patient_id}/permanent",
@@ -697,6 +740,8 @@ async def test_permanent_delete_http_removes_polymorphic_owners(
     assert await db_session.scalar(
         select(MediaAttachment.id).where(MediaAttachment.document_id == document.id)
     )
+    test_patient.status = "archived"
+    await db_session.commit()
     response = await client.request(
         "DELETE",
         f"/api/v1/patients/{test_patient.id}/permanent",
