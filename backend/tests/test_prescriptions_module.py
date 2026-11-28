@@ -3,6 +3,7 @@
 import pytest
 
 from app.core.auth.permissions import has_permission
+from app.core.events import EventType
 from app.core.plugins.loader import discover_modules
 from app.modules.prescriptions import PrescriptionsModule
 from app.modules.prescriptions.router import router
@@ -59,9 +60,9 @@ def test_the_admin_wildcard_matches_prescribe_which_is_why_the_service_checks_th
     assert has_permission("admin", "prescriptions.prescribe")
 
 
-def test_it_exposes_no_ai_tools_and_no_event_handlers(module) -> None:
+def test_it_exposes_no_ai_tools_and_only_deletion_preflight(module) -> None:
     assert module.get_tools() == []
-    assert module.get_event_handlers() == {}
+    assert set(module.get_event_handlers()) == {EventType.PATIENT_PERMANENT_DELETE_REQUESTED}
 
 
 def test_the_router_only_deletes_private_favorite_shortcuts() -> None:

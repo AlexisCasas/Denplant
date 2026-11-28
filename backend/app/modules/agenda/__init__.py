@@ -7,6 +7,7 @@ from app.core.plugins import BaseModule
 from .models import (
     Appointment,
     AppointmentCabinetEvent,
+    AppointmentProfessionalEvent,
     AppointmentStatusEvent,
     AppointmentTreatment,
     Cabinet,
@@ -68,6 +69,7 @@ class AgendaModule(BaseModule):
             AppointmentTreatment,
             AppointmentStatusEvent,
             AppointmentCabinetEvent,
+            AppointmentProfessionalEvent,
         ]
 
     def get_router(self) -> APIRouter:

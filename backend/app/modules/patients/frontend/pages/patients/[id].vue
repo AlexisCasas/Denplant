@@ -275,8 +275,17 @@ async function permanentlyDeletePatient() {
     })
     toast.add({ title: t('common.success'), description: 'Paciente eliminado definitivamente.', color: 'success' })
     await router.push('/patients')
-  } catch {
-    toast.add({ title: t('common.error'), description: t('common.serverError'), color: 'error' })
+  } catch (error: unknown) {
+    const fetchError = error as { statusCode?: number, data?: { message?: string } }
+    if (fetchError.statusCode === 409) {
+      toast.add({
+        title: 'No se puede eliminar el paciente',
+        description: fetchError.data?.message || t('common.serverError'),
+        color: 'error'
+      })
+    } else if (fetchError.statusCode === 404 || fetchError.statusCode === 422) {
+      toast.add({ title: t('common.error'), description: t('common.serverError'), color: 'error' })
+    }
   } finally {
     isSubmitting.value = false
     isPermanentDeleteModalOpen.value = false
