@@ -48,3 +48,13 @@ def test_core_heads_do_not_depend_on_wanted() -> None:
     only_core = boot_upgrade_targets(modules, wanted=lambda m: False)
     assert only_core, "core heads are always applied"
     assert all(t.isdigit() for t in only_core), only_core
+
+def test_recovered_production_revisions_are_boot_targets() -> None:
+    modules = register_discovered()
+    agenda = next(m for m in modules if m.name == "agenda")
+    assert resolve_module_branch_head(agenda) == "ag_0008"
+    targets = boot_upgrade_targets(modules, wanted=lambda m: m.name in {"patients", "agenda"})
+    assert targets[0] == "0007"
+    assert "ag_0008" in targets
+    assert "0006" not in targets
+    assert "ag_0007" not in targets

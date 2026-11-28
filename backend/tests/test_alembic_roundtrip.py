@@ -146,6 +146,33 @@ def test_upgrade_downgrade_upgrade_is_schema_stable() -> None:
     _alembic("upgrade", "heads")
     before = _snapshot_tables()
     assert before, "expected at least one table after upgrade heads"
+    assert before["clinical_audit_events"] == [
+        "id",
+        "clinic_id",
+        "patient_id",
+        "resource_type",
+        "resource_id",
+        "action",
+        "actor_user_id",
+        "appointment_id",
+        "before_state",
+        "after_state",
+        "created_at",
+    ]
+    assert before["appointment_professional_events"] == [
+        "id",
+        "appointment_id",
+        "clinic_id",
+        "previous_professional_id",
+        "new_professional_id",
+        "changed_by_user_id",
+        "created_at",
+    ]
+    # An already-upgraded database must resolve both recovered revisions.
+    _alembic("current")
+    _alembic("upgrade", "heads")
+    assert _snapshot_tables() == before
+
 
     if ONE_WAY_REVISIONS:
         # One-way walls present — replace strict round-trip with
