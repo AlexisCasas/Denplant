@@ -1,6 +1,6 @@
 ---
 module: patients
-last_verified_commit: 0e9a0ac
+last_verified_commit: 9c3d135
 ---
 
 # Pacientes
@@ -25,10 +25,16 @@ enlazan con un paciente.
 | Navegar pacientes | `patients.read` |
 | Crear o editar un paciente | `patients.write` |
 | Archivar un paciente (borrado lógico) | `patients.write` |
+| Desarchivar un paciente | `patients.write` |
+| Eliminar definitivamente un paciente archivado | `patients.delete_permanent` |
 
-Los pacientes nunca se borran físicamente. Las filas archivadas
-permanecen en la base de datos para auditoría e informes históricos;
-quedan ocultas del listado y la búsqueda por defecto.
+Archivar oculta al paciente del listado y la búsqueda por defecto, sin
+borrar sus datos. Desde la ficha archivada puede desarchivarse. La
+eliminación definitiva solo está disponible tras archivar, requiere una
+confirmación explícita y borra los datos relacionados que sea seguro
+eliminar. Los documentos fiscales y facturas emitidas no se eliminan:
+si existen, el sistema rechaza la operación y conserva el paciente
+archivado.
 
 ## Módulos relacionados
 

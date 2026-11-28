@@ -6,15 +6,18 @@ related_endpoints:
   - GET /api/v1/patients/{patient_id}
   - PUT /api/v1/patients/{patient_id}
   - DELETE /api/v1/patients/{patient_id}
+  - POST /api/v1/patients/{patient_id}/restore
+  - DELETE /api/v1/patients/{patient_id}/permanent
   - GET /api/v1/patients/{patient_id}/extended
   - PUT /api/v1/patients/{patient_id}/extended
 related_permissions:
   - patients.read
   - patients.write
+  - patients.delete_permanent
 related_paths:
   - backend/app/modules/patients/router.py
   - backend/app/modules/patients/frontend/pages/patients/[id].vue
-last_verified_commit: e1d6873
+last_verified_commit: 9c3d135
 ---
 
 # Patient detail
@@ -51,6 +54,10 @@ one click reaches the detail.
   Clinical and Administration the sub-nav is a pill-bar exposing all
   modes upfront (Diagnosis · Plans · Appointments · History /
   Budgets · Billing · Payments · Documents).
+- **Info** — provides four sections: **Information** (medical history,
+  identity, contact and administration), **Dental anamnesis**,
+  **Paediatric dental anamnesis**, and **Endodontics**. Each anamnesis
+  stores its own data when switching sections.
 - **Mobile** — header condenses, cards stack to a single column and
   a sticky bottom bar surfaces the three core actions
   (Appointment · Collect · Note).
@@ -67,17 +74,28 @@ one click reaches the detail.
 3. **Save** publishes a `patient.updated` event with the changed fields,
    so dependents (recalls, notifications, …) can react.
 
-## Archiving a patient
+## Archive, restore, and permanently delete a patient
 
-> Requires `patients.write`. Patients are **never** hard-deleted.
+> Archiving and restoring require `patients.write`. Permanent deletion
+> requires `patients.delete_permanent` and is available only after a
+> patient has been archived.
 
-1. Open the **⋮ More** menu in the summary hero.
-2. Click **Archive patient**.
-3. Confirm. The patient's `status` flips to `archived`, the row is
+1. From **Info → Information**, choose **Archive patient** and confirm.
+   The patient's `status` flips to `archived`, the row is
    hidden from default lists, and a `patient.archived` event is
    published.
-4. To restore, run an SQL update on the `status` column — there is no
-   in-app un-archive flow yet.
+2. An archived patient can still be opened. The detail shows **Restore
+   patient** and, for authorised roles, **Delete permanently**.
+3. **Restore patient** returns the record and history to the active
+   state; no SQL action is necessary.
+4. **Delete permanently** displays a warning and requires typing
+   `ELIMINAR`. It transactionally deletes related data that can safely
+   be removed, including clinical history, treatments, dental chart,
+   appointments, quotes, payments, documents, and images. It cannot be
+   undone.
+5. Fiscal documents and issued invoices are immutable. If they exist,
+   the operation is refused without changing data; keep the patient
+   archived instead.
 
 ## Payments tab — "Pending to charge"
 
@@ -119,13 +137,19 @@ The `do_not_contact` flag is the operational opt-out. When enabled:
 |------------------|-----------|
 | View the detail | `patients.read` |
 | Edit identity / extended | `patients.write` |
-| Archive | `patients.write` |
+| Archive or restore | `patients.write` |
+| Permanently delete an archived patient | `patients.delete_permanent` |
 | Sibling-module actions (recalls, notifications, …) | The sibling module's permissions. |
 
 ## Troubleshooting
 
-- **Edit and Archive buttons are hidden.** Your role lacks
+- **Edit, Archive, or Restore buttons are hidden.** Your role lacks
   `patients.write`. An admin can grant it via *Settings → Users → Roles*.
+- **Delete permanently is hidden.** The patient must be archived and your
+  role needs `patients.delete_permanent`.
+- **Permanent deletion is refused.** The patient may have issued invoices
+  or fiscal documents, which are protected by law; leave the patient
+  archived.
 - **A tab I expected isn't there.** That tab is contributed by a
   sibling module (e.g. *Treatment plans*). Make sure that module is
   installed and you have its read permission.

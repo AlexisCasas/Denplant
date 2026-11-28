@@ -6,15 +6,18 @@ related_endpoints:
   - GET /api/v1/patients/{patient_id}
   - PUT /api/v1/patients/{patient_id}
   - DELETE /api/v1/patients/{patient_id}
+  - POST /api/v1/patients/{patient_id}/restore
+  - DELETE /api/v1/patients/{patient_id}/permanent
   - GET /api/v1/patients/{patient_id}/extended
   - PUT /api/v1/patients/{patient_id}/extended
 related_permissions:
   - patients.read
   - patients.write
+  - patients.delete_permanent
 related_paths:
   - backend/app/modules/patients/router.py
   - backend/app/modules/patients/frontend/pages/patients/[id].vue
-last_verified_commit: e1d6873
+last_verified_commit: 9c3d135
 ---
 
 # Ficha del paciente
@@ -50,6 +53,10 @@ también deep-links — un click llega al detalle.
   En Clínica y Administración el sub-nav es un pill-bar con todos los
   modos visibles desde el primer momento (Diagnóstico · Planes ·
   Citas · Histórico / Presupuestos · Facturación · Cobros · Documentos).
+- **Datos** — incorpora cuatro secciones: **Información** (historial
+  médico, identidad, contacto y administración), **Anamnesis
+  odontológica**, **Anamnesis odontopediátrica** y **Endodoncia**. Cada
+  anamnesis conserva sus propios datos al cambiar de sección.
 - **Mobile** — la cabecera se condensa, las cards se apilan a una
   columna y aparece una barra inferior fija (Cita · Cobrar · Nota).
 
@@ -66,17 +73,29 @@ también deep-links — un click llega al detalle.
    modificados, para que los dependientes (recalls, notificaciones…)
    puedan reaccionar.
 
-## Archivar un paciente
+## Archivar, desarchivar y eliminar definitivamente
 
-> Requiere `patients.write`. **Nunca** se borra físicamente.
+> Archivar y desarchivar requieren `patients.write`. La eliminación
+> definitiva requiere `patients.delete_permanent` y está disponible solo
+> para un paciente ya archivado.
 
-1. Abre el menú **⋮ Más** en la cabecera resumen.
-2. Pulsa **Archivar paciente**.
-3. Confirma. El `status` del paciente pasa a `archived`, la fila se
+1. En **Datos → Información**, usa **Archivar paciente** y confirma.
+   El `status` del paciente pasa a `archived`, la fila se
    oculta del listado por defecto y se publica un evento
    `patient.archived`.
-4. Para restaurar, ejecuta un `UPDATE` SQL sobre la columna `status` —
-   no hay flujo en la app para des-archivar todavía.
+2. Un paciente archivado sigue pudiendo abrirse. En esa ficha aparecen
+   **Desarchivar paciente** y, para los roles autorizados, **Eliminar
+   definitivamente**.
+3. **Desarchivar paciente** restituye el estado activo y su historial;
+   no requiere acciones SQL.
+4. **Eliminar definitivamente** muestra una advertencia y exige escribir
+   `ELIMINAR`. Borra de forma transaccional los datos relacionados que
+   pueden borrarse con seguridad, incluyendo historial clínico,
+   tratamientos, odontograma, citas, presupuestos, pagos, documentos e
+   imágenes. No se puede deshacer.
+5. Los documentos fiscales o facturas emitidas son inmutables. Si el
+   paciente los tiene, la eliminación se rechaza y no se modifica ningún
+   dato. En ese caso conserva el paciente archivado.
 
 ## Pestaña Pagos — "Pendiente de cobrar"
 
@@ -121,14 +140,20 @@ está activo:
 |---------------------------|---------|
 | Ver la ficha | `patients.read` |
 | Editar identidad / extendido | `patients.write` |
-| Archivar | `patients.write` |
+| Archivar o desarchivar | `patients.write` |
+| Eliminar definitivamente un paciente archivado | `patients.delete_permanent` |
 | Acciones de módulos hermanos (recalls, notificaciones…) | El permiso del módulo hermano. |
 
 ## Resolución de problemas
 
-- **No veo los botones Editar y Archivar.** Tu rol no tiene
+- **No veo los botones Editar, Archivar o Desarchivar.** Tu rol no tiene
   `patients.write`. Un administrador puede concederlo en
   *Ajustes → Usuarios → Roles*.
+- **No veo Eliminar definitivamente.** El paciente debe estar archivado y
+  tu rol necesita `patients.delete_permanent`.
+- **No me deja eliminar definitivamente.** Comprueba si existen facturas
+  o documentos fiscales del paciente: se protegen por obligación legal y
+  el paciente debe permanecer archivado.
 - **Falta una pestaña que esperaba.** Esa pestaña la aporta un módulo
   hermano (p. ej., *Planes de tratamiento*). Asegúrate de que ese
   módulo está instalado y de que tienes su permiso de lectura.

@@ -1,6 +1,6 @@
 ---
 module: patients
-last_verified_commit: 0e9a0ac
+last_verified_commit: 9c3d135
 ---
 
 # Patients
@@ -23,10 +23,15 @@ Almost every other module in DentalPin links back to a patient row.
 | Browse patients | `patients.read` |
 | Create or edit a patient | `patients.write` |
 | Archive a patient (soft delete) | `patients.write` |
+| Restore a patient | `patients.write` |
+| Permanently delete an archived patient | `patients.delete_permanent` |
 
-Patients are never hard-deleted. Archived rows stay in the database for
-audit and historical reporting; they're hidden from the default list and
-search results.
+Archiving hides a patient from the default list and search without
+removing their data. An archived record can be restored from its detail
+screen. Permanent deletion is available only after archiving, requires
+an explicit confirmation, and removes related data that is safe to
+remove. Fiscal documents and issued invoices are not deleted: if they
+exist, the system refuses the operation and leaves the patient archived.
 
 ## Related modules
 
