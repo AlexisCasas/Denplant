@@ -101,10 +101,11 @@ async def test_active_patient_cannot_be_permanently_deleted_http(
         headers=headers,
     )
     assert response.status_code == 409
-    assert "Archive the patient" in response.json()["detail"]
+    message = "Archive the patient before permanently deleting their data."
+    assert response.json()["message"] == message
+    assert response.json()["errors"] == [message]
     assert (
-        await db_session.scalar(select(Patient.status).where(Patient.id == patient_id))
-        == "active"
+        await db_session.scalar(select(Patient.status).where(Patient.id == patient_id)) == "active"
     )
     assert (
         await db_session.scalar(
